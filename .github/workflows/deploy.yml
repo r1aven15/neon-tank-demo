@@ -1,0 +1,49 @@
+name: Сборка и публикация демо на GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Собрать закрытую демо-сборку (один раз)
+        run: |
+          if [ ! -f index.html ]; then
+            npm install --no-save --no-audit --no-fund javascript-obfuscator@4
+            node .github/scripts/build-demo.mjs
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add index.html three.min.js peerjs.min.js music
+            git commit -m "Демо-сборка: обфусцированный index.html, библиотеки и музыка"
+            git push origin HEAD:main
+            rm -rf node_modules package.json package-lock.json
+          fi
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v4
